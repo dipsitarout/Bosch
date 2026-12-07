@@ -183,6 +183,7 @@ def main() -> int:
 
         # What-if
         p.goto(a.base + "/scenarios?tab=whatif")
+        p.wait("[...document.querySelectorAll('button')].some(b => b.innerText.trim().startsWith('Simulate') && !b.disabled)", 60)
         p.js(f"({CLICK_TEXT})('Simulate')")
         ok = p.wait("document.body.innerText.includes('SIMULATED')", 120)
         check("what-if: Simulate returns a SIMULATED result", ok and not p.js(ERR_BOXES))
@@ -190,6 +191,7 @@ def main() -> int:
         # Drill-down
         p.goto(a.base + "/predict?tab=drill")
         t0 = p.js("document.querySelector('main').innerText.length")
+        p.wait("[...document.querySelectorAll('button')].some(b => b.innerText.trim().startsWith('Drill down') && !b.disabled)", 60)
         p.js(f"({CLICK_TEXT})('Drill down')")
         p.settle()
         ok = p.wait(f"document.querySelector('main').innerText.length > {t0} + 200", 90)

@@ -9,6 +9,7 @@ import json
 import shutil
 import subprocess
 import time
+from pathlib import Path
 
 from .config import REPORT_DIR
 
@@ -16,8 +17,8 @@ RESULTS = REPORT_DIR / "test_results.json"
 
 # Gate -> evidence sources (pytest files and/or recorded checks). Status = every source recorded and passing.
 GATES = [
-    ("G1", "Inspection & foundations", "Repository, BGL format, architecture, database, API, frontend shell",
-     ["pytest:test_dashboard.py", "pytest:test_part15_21.py"]),
+    ("G1", "Inspection & foundations", "Repository, BGL format, architecture, database, API, frontend shell, Docker deployment",
+     ["pytest:test_dashboard.py", "pytest:test_part15_21.py", "check:docker"]),
     ("G2", "Real data engine", "Streaming ingestion, parsing, Drain3 templates, causal features, anomaly detection",
      ["pytest:test_parser.py", "pytest:test_engine.py"]),
     ("G3", "Predictive intelligence", "Chronological split with embargo, baselines, calibrated models, early-warning analysis",
@@ -65,6 +66,9 @@ def _source_ok(src: str, rec: dict | None):
 
 def docker_probe() -> dict:
     """Live, fixed command (never derived from log text). Reports whether Docker is installed and the engine reachable."""
+    if Path("/.dockerenv").exists():
+        return {"installed": True, "engine_running": True, "server_version": "container",
+                "in_container": True, "detail": "this API is running inside a Docker container"}
     exe = shutil.which("docker")
     if not exe:
         return {"installed": False, "engine_running": False, "detail": "docker CLI not found on PATH"}

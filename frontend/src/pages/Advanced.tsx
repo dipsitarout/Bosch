@@ -172,7 +172,7 @@ export function DrillDown() {
   useEffect(() => {
     if (d && !t) { const i = d.incidents.find((x) => x.id === d.default); if (i) setT(new Date(Date.parse(i.onset) - 15 * 60000).toISOString().slice(0, 16)); }
   }, [d]);
-  const go = () => { setErr(null); setR(null); api(`/api/drilldown?t=${encodeURIComponent(t + ":00Z")}&horizon=${h}`).then(setR).catch((e) => setErr(e.message)); };
+  const go = () => { if (!t) return; setErr(null); setR(null); api(`/api/drilldown?t=${encodeURIComponent(t + ":00Z")}&horizon=${h}`).then(setR).catch((e) => setErr(e.message)); };
   useEffect(() => { if (t) go(); }, [t && d ? "x" : ""]);
   return (
     <>
@@ -181,7 +181,7 @@ export function DrillDown() {
         <div className="controls">
           <label className="ctl"><span>Issue time (UTC)</span><input type="datetime-local" value={t} onChange={(e) => setT(e.target.value)} /></label>
           <label className="ctl"><span>Horizon</span><select value={h} onChange={(e) => setH(Number(e.target.value))}><option value={15}>15 min</option><option value={60}>60 min</option></select></label>
-          <button className="btn primary" onClick={go}>Drill down</button>
+          <button className="btn primary" disabled={!t} onClick={go}>Drill down</button>
         </div>
       </Card>
       {err && <div className="card err">{err}</div>}
@@ -372,7 +372,7 @@ export function WhatIf() {
           {p.res && <Slider label="CPU/memory growth rate" value={p.resG} min={0} max={1} step={0.02} onChange={(v) => setP({ ...p, resG: v })} />}
           <label className="ctl"><span><input type="checkbox" checked={p.lat} onChange={(e) => setP({ ...p, lat: e.target.checked })} /> Latency growth (SYNTHETIC)</span></label>
           {p.lat && <Slider label="Latency growth %/min" value={p.latG} min={0} max={10} step={0.5} onChange={(v) => setP({ ...p, latG: v })} />}
-          <button className="btn primary" onClick={run}>Simulate</button>
+          <button className="btn primary" disabled={!t} onClick={run}>Simulate</button>
         </div>
       </Card>
       {err && <div className="card err">{err}</div>}

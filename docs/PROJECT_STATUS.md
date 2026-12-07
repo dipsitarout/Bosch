@@ -20,7 +20,7 @@ in the final validation pass.
 | Machine | 12 logical cores, 15.3 GiB RAM, 121 GiB free disk, Windows 11; Python 3.12.6, Node 24.21 |
 | Files | `backend/logpulse/{config,store,api,routes,db}.py`, `frontend/src/{App,main,api}.tsx/ts`, `frontend/src/components/*`, `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, `docker-compose.yml`, `.env.example` |
 | Tests | Database schema, indexes, rollback and recovery (`test_part15_21.py`); route envelopes and validation |
-| Limitation | **Docker images not built or run.** Root cause: WSL 2 is not installed, and Docker Desktop requires it. Fix: `wsl --install` as administrator, reboot, then `docker compose up --build`. This needs admin rights and a reboot, so it was not done without the owner's consent. `docker compose config` validates. |
+| Docker | **Built and verified (2026-12-08):** both containers healthy, nginx proxy and security headers, non-root backend, UI check 55/55 through nginx (recorded check 58/58). See § Update 2026-12-08. |
 | Deviation | Plain CSS, SVG and Unicode icons instead of Tailwind, React Flow and Lucide (documented in ARCHITECTURE.md) |
 
 ## Gate 2 — Real data engine ✅
@@ -39,6 +39,7 @@ in the final validation pass.
 | Completed | Targets (≥ 1 alert record in (t, t+H], H = 5/15/30/60 min; alert counts; major-incident activity); chronological 70/15/15 split with embargo (never random); baselines (majority, historical rate, threshold rule); candidate models (logistic regression, random forest, gradient boosting); calibration (Platt / isotonic, chosen on validation); risk scoring (9 factors); count forecasting with conformal intervals; walk-forward forecaster |
 | Files | `evaluation.py`, `engine/{predict,risk}.py`, `models/predictor.py` |
 | Tests | `test_evaluation.py` (6): split with embargo, causal baseline, metric definitions, no future data; prediction, risk and causality tests in `test_engine.py` |
+| Early-warning study | Why early warning is weak, with an onset model, per-template precursors and a midplane watch list (see § Update 2026-12-08) |
 | Results (test set) | Selected random forest: PR-AUC 0.088 (base rate 0.024), ROC-AUC 0.651, Brier skill 0.057. Early warning: **2 of 53** fresh episodes warned (3.8 %), 0.68 false warnings per day. All 110 headline numbers in EVALUATION_REPORT.md were re-checked against `evaluation.json` by script (one rounding error found and fixed). |
 | Performance | RF inference 138 ms per row (median), 19,400 rows/s batched |
 
@@ -118,6 +119,41 @@ in the final validation pass.
 | End-to-end incident chain | 34–47 s |
 | Full test suite | 509 s |
 
+## Update 2026-12-08: early-warning study, Project status dashboard, Docker ✅
+
+| | |
+|---|---|
+| Question | Why is LogPulse not a reliable early-warning system on BGL, and can it be improved? |
+| Diagnosis (measured) | 73 % of the 525 fresh alert episodes have **no** non-alert record on their midplane in the hour before. The median hour before an episode is 83 % empty buckets, and 21 % follow a completely empty hour. The most common first alert is KERNMC (machine check, 235 of 525). The current model learns persistence, which is useless for an episode that starts from silence. |
+| Tried | (1) A dedicated onset model trained only on quiet issue times, threshold fixed on validation at ≤ 1 false-warning run per day; (2) the same plus 318 per-template precursor features (vocabulary from train only); (3) both at 15 and 60 min. |
+| Result | No meaningful gain. 15 min: test PR-AUC 0.027–0.033 against a 0.019 base rate, 1/53 fresh episodes caught. 60 min: best 4/53. **Not promoted**, because promoting it would be overfitting to noise. |
+| Improvement kept | A **midplane watch list** (where, not when): ranking by the previous 30 days' alerts, the top 10 contained the next fresh episode's midplane in 8/52 test cases (15.4 %) against 7.8 % by chance. Validation: 20/87 (23.0 %). Modest, small-sample evidence. It is served at `/api/early-warning/watchlist` and shown as a prioritisation aid. |
+| What would really help | Data BGL does not contain: hardware telemetry (temperatures, ECC counters), scheduler logs, maintenance windows |
+| Dashboard | **Project status · control room** (`/status`, linked from the sidebar footer, so the 14 numbered items are unchanged). It shows the verdict, 6 recorded readouts, 8 gates (each derived from recorded evidence), the test matrix, the complete-file pipeline timings, model results, the early-warning study with a working RE-RUN STUDY button, the live watch list, 15 capabilities and the limitations. Every number comes from `/api/project-status`, which reads recorded files only. |
+| Docker | Images built: backend 2.95 GB (embedding model baked in, offline), frontend 74.9 MB. Both containers healthy, backend runs as uid 10001, nginx proxies `/api`. |
+| Bugs found and fixed | (1) nginx dropped `X-Frame-Options`, `nosniff` and `Referrer-Policy` on `/`, because `location /` had its own `add_header`; (2) the Drill down and Simulate buttons could be clicked before their default time loaded, which sent an empty time and got a 400 (seen only on the slower containerised backend); (3) the host port is now configurable with `LOGPULSE_PORT`, because an Oracle listener holds 8080 on this machine; (4) watch-list ties are now ordered deterministically. |
+
+**Recorded results (final code, `data/reports/test_results.json`)**
+
+| Check | Result | Time |
+|---|---|---|
+| pytest, 8 files | **129 passed**, 0 failed, 0 errors, 0 skipped | 445 s |
+| Complete BGL.log, 13-step end-to-end | **13/13**, peak memory 8.51 GiB | 633 s |
+| Offline (no key, network blocked) | **12/12** | 70 s |
+| UI check, local server | **55/55** | 151 s |
+| Docker deployment (health, headers, UI through nginx) | **58/58** | 162 s |
+| Gates verified from recorded evidence | **8/8** | — |
+
+**Files created:** `backend/logpulse/early_warning_study.py`, `backend/logpulse/project_status.py`, `backend/tests/test_early_warning.py`,
+`backend/tests/record_results.py`, `frontend/src/pages/ControlRoom.tsx`.
+**Files modified:**
+- backend: `logpulse/routes.py` (5 routes), `tests/ui_check.py` (`/status`, RE-RUN STUDY check, waits for enabled buttons);
+- frontend: `App.tsx`, `styles.css` (styles scoped to `.cr`), `pages/Advanced.tsx`, `nginx.conf`;
+- deployment: `docker-compose.yml`, `.gitignore`;
+- docs: `README.md`, `ARCHITECTURE.md`, `EVALUATION_REPORT.md`, `TESTING.md`, `PROJECT_STATUS.md`.
+
+**Repository:** pushed to GitHub (`main`). `data/` (BGL.log, Parquet, models, reports, database) and `.env` are excluded.
+
 ---
 
 ## Known limitations
@@ -127,14 +163,14 @@ in the final validation pass.
 - **BGL records alerts, not outages.** "Incidents" are alert episodes defined from BGL's labels.
 - **Root causes are hypotheses**, never proven causes.
 - **Template identities** were mined over the whole file; template counts are causal, identities are not.
-- **Docker** is untested (see Gate 1). **PostgreSQL** is supported through `LOGPULSE_DB_URL` but only SQLite was run.
-- **Memory:** processing the full file peaks at 7.84 GiB (parallel parsing), so ≥ 12 GiB of RAM is recommended.
+- **PostgreSQL** is supported through `LOGPULSE_DB_URL` but only SQLite was run.
+- **Memory:** processing the full file peaks at 8.51 GiB (parallel parsing), so ≥ 12 GiB of RAM is recommended. Inside Docker, raise the WSL VM limit before ingesting.
 - **Remediation** is simulated only and requires human approval. The **LLM** is optional and off by default.
 
 ## Outstanding tasks
 
-- Build and run the Docker images once WSL 2 is installed (needs admin rights and a reboot).
 - Optional: run against PostgreSQL.
+- Optional: ingest the complete file inside Docker after raising the WSL memory limit to 12 GiB or more.
 
 ## Attribution
 

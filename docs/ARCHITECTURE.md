@@ -94,7 +94,12 @@ rewriting every page without changing what the product does. Charts use Recharts
 
 Configuration comes from `.env`. Start everything with `docker compose up --build`.
 
-*Status:* the compose file validates (`docker compose config`). The images were **not built or run** during development:
-Docker Desktop on the development machine failed to start ("Docker Desktop is unable to start"). Root cause: the
-Windows Subsystem for Linux (WSL 2), which Docker Desktop requires, is not installed (`wsl --status`). To fix: run
-`wsl --install` as administrator, reboot, start Docker Desktop, then `docker compose up --build`. See [PROJECT_STATUS.md](PROJECT_STATUS.md).
+*Status (2026-12-08):* built and verified on the development machine (Docker 29.8.2, WSL 2):
+- Images: `bosch-backend` 2.95 GB, `bosch-frontend` 74.9 MB; the embedding model is baked in, so the containers work offline.
+- Both health checks report healthy, the backend runs as a non-root user (uid 10001), and nginx proxies `/api`.
+- The full headless-Chrome UI check passes through nginx; it is recorded by `tests/record_results.py --only docker`.
+- Two issues were found and fixed during this verification:
+  - nginx dropped its server-level security headers on `/`, because `location /` defined its own `add_header`; the headers are now repeated there;
+  - the Drill down and Simulate buttons could be clicked before their default time loaded, which sent an empty time (400); they are now disabled until it loads.
+- The host port is configurable with `LOGPULSE_PORT` (default 8080; on the dev machine an Oracle listener holds 8080, so 8088 was used).
+- Processing the complete BGL.log peaks at about 8.5 GiB, more than the default WSL VM limit (about 7.4 GiB here). To ingest inside Docker, raise the limit in `.wslconfig`.

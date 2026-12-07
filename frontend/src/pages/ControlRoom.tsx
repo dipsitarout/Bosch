@@ -75,7 +75,7 @@ export default function ControlRoom() {
   const gatesPass = d.gates.filter((g: any) => g.status === "pass").length;
   const dock = d.docker;
   const dockLamp: Lamp = dock.engine_running ? "ok" : dock.installed ? "warn" : "idle";
-  const sources = [pyLamp, chk(ck.e2e_full), chk(ck.offline), chk(ck.ui)];
+  const sources = [pyLamp, chk(ck.e2e_full), chk(ck.offline), chk(ck.ui), chk(ck.docker)];
   const verdict: Lamp = sources.includes("bad") ? "bad" : sources.includes("idle") ? "warn" : "ok";
   const ev = d.evaluation;
   const st = d.early_warning_study;
@@ -111,8 +111,11 @@ export default function ControlRoom() {
         <Readout label="UI check" s={chk(ck.ui)} value={ck.ui ? ck.ui.passed : "—"} of={ck.ui ? ck.ui.passed + ck.ui.failed : undefined}
           foot={ck.ui ? `headless Chrome · ${secs(ck.ui.seconds)}` : "not recorded"} />
         <Readout label="Gates" s={gatesPass === d.gates.length ? "ok" : "warn"} value={gatesPass} of={d.gates.length} foot="derived from the recorded runs" />
-        <Readout label="Docker · live" s={dockLamp} value={dock.engine_running ? "UP" : dock.installed ? "IDLE" : "ABSENT"}
-          foot={dock.engine_running ? `engine ${dock.server_version}` : dock.installed ? "installed · engine not running (start Docker Desktop)" : "not installed"} />
+        <Readout label="Docker deployment" s={ck.docker ? chk(ck.docker) : dockLamp}
+          value={ck.docker ? ck.docker.passed : dock.engine_running ? "UP" : dock.installed ? "IDLE" : "ABSENT"}
+          of={ck.docker ? ck.docker.passed + ck.docker.failed : undefined}
+          foot={ck.docker ? `containers healthy · UI via nginx · ${when(ck.docker.ran_at)}` : dock.in_container ? "API is running inside a container"
+            : dock.engine_running ? `engine ${dock.server_version} · not recorded` : dock.installed ? "installed · engine not running" : "not installed"} />
       </div>
 
       <Panel code="A1" title="Implementation gates" wide right={<span className="cr-dim">status = all evidence sources recorded and passing</span>}>
@@ -254,7 +257,7 @@ export default function ControlRoom() {
             <li><b>Alerts, not outages.</b> BGL labels alert records; “incidents” are alert episodes.</li>
             <li><b>Root causes are hypotheses</b>, ranked with supporting and contradicting evidence.</li>
             <li><b>Memory:</b> full-file processing peaks near {e2e?.peak_memory_gib ?? "8"} GiB — 12 GiB+ recommended.</li>
-            <li><b>Docker:</b> {dock.engine_running ? "engine detected — images can now be built and tested." : "images not yet built on this machine."}</li>
+            <li><b>Docker:</b> {ck.docker?.ok ? "images built and verified; the containers share ./data with the host, so do not run the local server against the same SQLite file at the same time." : "deployment not yet recorded on this machine."}</li>
             <li><b>Synthetic data</b> only for CPU/memory and response time (UC2, UC4), always labelled.</li>
           </ul>
           <div className="cr-foot mono">Re-record: python tests/record_results.py --ui --full</div>

@@ -92,11 +92,15 @@ in most cases the log holds almost nothing else in the preceding hour, so there 
 |---|---|---:|---:|---:|
 | 15 min | Constant (base rate) | 0.019 | — | — |
 | 15 min | Current Part 13 model (all rows, persistence-dominated) | 0.027 | — | — |
-| 15 min | Onset model · aggregate features | 0.026 | 1/53 | 0.4 |
-| 15 min | Onset model · aggregate + per-template precursors | 0.032 | 1/53 | 0.16 |
+| 15 min | Onset model · aggregate features | 0.027 | 1/53 | 0.47 |
+| 15 min | Onset model · aggregate + per-template precursors | 0.033 | 1/53 | 0.16 |
 | 60 min | Constant (base rate) | 0.070 | — | — |
-| 60 min | Onset model · aggregate features | 0.088 | 4/53 | 0.87 |
-| 60 min | Onset model · aggregate + per-template precursors | 0.079 | 0/53 | 0.25 |
+| 60 min | Onset model · aggregate features | 0.093 | 4/53 | 0.53 |
+| 60 min | Onset model · aggregate + per-template precursors | 0.078 | 0/53 | 0.25 |
+
+Values are from the run of 2026-12-07 19:51 UTC. Gradient boosting is not bit-identical across platforms and
+thread counts: re-running the study on Windows and inside the Linux container moved the onset-model PR-AUCs by up to about 0.005.
+The conclusion is the same either way.
 
 Neither an onset-specific model nor per-template precursor features (318 features)
 improved meaningfully on the current model, so **none was promoted**.

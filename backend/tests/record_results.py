@@ -6,6 +6,7 @@ The Project Status dashboard reads only this file, so it never shows a result th
     PYTHONUTF8=1 python tests/record_results.py --ui            # + UI check (needs the server on :8000 and Chrome)
     PYTHONUTF8=1 python tests/record_results.py --full          # + 13-step end-to-end on the complete BGL.log (~13 min, ~8 GiB)
     PYTHONUTF8=1 python tests/record_results.py --only ui       # re-record one source, keep the others
+    LOGPULSE_PORT=8088 PYTHONUTF8=1 python tests/record_results.py --only docker   # containers must be up
 """
 from __future__ import annotations
 
@@ -74,16 +75,16 @@ def run_pytest() -> dict:
             "failures": failures, "summary_line": (p.stdout.strip().splitlines() or [""])[-1]}
 
 
-def run_check(script: str, timeout: int) -> dict:
+def run_check(script: str, timeout: int, args: list[str] | None = None, tag: str | None = None) -> dict:
     t = time.time()
     try:
-        p = subprocess.run([sys.executable, str(BACKEND / "tests" / script)], cwd=BACKEND, env=env(), capture_output=True,
+        p = subprocess.run([sys.executable, str(BACKEND / "tests" / script), *(args or [])], cwd=BACKEND, env=env(), capture_output=True,
                            text=True, encoding="utf-8", errors="replace", timeout=timeout)
         out, code = p.stdout + p.stderr, p.returncode
     except subprocess.TimeoutExpired as e:
         out, code = (e.stdout or "") if isinstance(e.stdout, str) else "", -1
     RUNS.mkdir(parents=True, exist_ok=True)
-    (RUNS / f"{script.replace('.py', '')}.txt").write_text(out, encoding="utf-8")
+    (RUNS / f"{tag or script.replace('.py', '')}.txt").write_text(out, encoding="utf-8")
     items = [{"name": m.group(2).split(" — ")[0][:160], "ok": m.group(1) == "PASS"} for m in re.finditer(r"^(PASS|FAIL) (.+)$", out, re.M)]
     m = re.search(r"(\d+) passed, (\d+) failed", out)
     passed, failed = (int(m.group(1)), int(m.group(2))) if m else (sum(i["ok"] for i in items), sum(not i["ok"] for i in items))
@@ -121,10 +122,35 @@ def run_full() -> dict:
             "log_tail": "" if js else "".join(out[-30:])[-3000:]}
 
 
+def run_docker() -> dict:
+    """Docker deployment: container health, nginx security headers, then the full UI check through nginx."""
+    import urllib.request
+    port = os.environ.get("LOGPULSE_PORT", "8080")
+    base = f"http://127.0.0.1:{port}"
+    health = {}
+    for c in ("bosch-backend-1", "bosch-frontend-1"):
+        r = subprocess.run(["docker", "inspect", "-f", "{{.State.Health.Status}}", c], capture_output=True, text=True)
+        health[c] = r.stdout.strip() or "absent"
+    op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        hdr = {k.lower() for k in op.open(base + "/", timeout=10).headers.keys()}
+    except OSError:
+        hdr = set()
+    need = {"x-frame-options", "x-content-type-options", "referrer-policy", "content-security-policy"}
+    r = run_check("ui_check.py", 1800, ["--base", base], "ui_check_docker")
+    pre = [{"name": f"{c} healthy", "ok": v == "healthy"} for c, v in health.items()]
+    pre.append({"name": "nginx security headers on /", "ok": need <= hdr})
+    r["items"] = pre + r["items"]
+    r["passed"] += sum(i["ok"] for i in pre); r["failed"] += sum(not i["ok"] for i in pre)
+    r["ok"] = r["ok"] and all(i["ok"] for i in pre)
+    r["base"] = base
+    return r
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ui", action="store_true"); ap.add_argument("--full", action="store_true")
-    ap.add_argument("--only", choices=["pytest", "offline", "ui", "e2e_full"])
+    ap.add_argument("--only", choices=["pytest", "offline", "ui", "e2e_full", "docker"])
     a = ap.parse_args()
     rec = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
     rec.setdefault("checks", {})
@@ -140,6 +166,8 @@ def main():
             rec["checks"]["offline"] = run_check("offline_check.py", 1800)
         elif w == "ui":
             rec["checks"]["ui"] = run_check("ui_check.py", 1800)
+        elif w == "docker":
+            rec["checks"]["docker"] = run_docker()
         elif w == "e2e_full":
             rec["checks"]["e2e_full"] = run_full()
         rec["updated_at"] = now()

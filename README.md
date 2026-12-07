@@ -35,7 +35,12 @@ cp .env.example .env          # optional: ANTHROPIC_API_KEY for LLM rephrasing o
 docker compose up --build     # UI on http://localhost:8080, API docs on http://localhost:8080/docs
 ```
 
+If port 8080 is taken (for example by an Oracle listener), choose another: `LOGPULSE_PORT=8088 docker compose up --build`.
+
 `./data` is mounted into the backend container, so the raw file, Parquet tables, SQLite database and models all persist.
+Do not run the local server and the containers against the same `./data` at the same time, because they share one SQLite file.
+Processing the complete BGL.log peaks at about 8.5 GiB, so give Docker's VM at least 12 GiB (`memory=12GB` under `[wsl2]` in
+`%UserProfile%\.wslconfig`) if you ingest inside Docker. Serving already-processed data runs within the default limit.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#deployment).
 
 ## Where to look
@@ -47,6 +52,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#deployment).
 | Scenario Lab | The five use cases, plus incident replay, what-if, similar incidents, alert fatigue and custom-log stress test |
 | Model Evaluation | Chronological 70/15/15 evaluation, operational metrics and SHAP |
 | System Settings → *Database, API & security* | Table counts, audit log, REST route map |
+| **Project status** (sidebar footer, `/status`) | Control-room dashboard: gates, recorded test runs, Docker check, model results, early-warning study |
 
 ## Honest headline results (held-out test period, 3 Dec 2005 – 4 Jan 2006)
 
@@ -54,12 +60,24 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#deployment).
 - **Selected model:** random forest (chosen on validation). PR-AUC **0.088** (95 % block-bootstrap CI 0.045–0.148), ROC-AUC 0.65,
   Brier skill +0.057, precision 10.7 %, recall 24 %. Majority-class accuracy is 97.6 %, so accuracy is not a useful metric here.
 - **Early warning:** only **2 of 53** fresh alert episodes got a warning in the 15 minutes before they started (median lead 14 min).
-  Most predictive signal is "alerts are already happening".
+  Most predictive signal is "alerts are already happening". The early-warning study (`/status`, EVALUATION_REPORT.md) shows why:
+  73 % of fresh episodes have no record on their midplane in the hour before. Dedicated onset models did not help, so none was
+  promoted. A midplane watch list does reach about 2× chance (top-10: 15.4 % vs 7.8 %, 52 test episodes).
 - **Alert fatigue:** against a naive hourly detector, false-positive alarm hours fall by 39 % (101 → 62), but recall of alert hours
   also falls (23 % → 12 %). That is a trade-off, not a free gain.
 
 BGL records **alerts, not outages**. Root causes are **hypotheses**, not proven causes. Full details are in
 [docs/EVALUATION_REPORT.md](docs/EVALUATION_REPORT.md).
+
+## Recording test results
+
+```bash
+cd backend
+PYTHONUTF8=1 python tests/record_results.py --ui --full            # pytest, offline, UI, complete-file end-to-end
+LOGPULSE_PORT=8088 PYTHONUTF8=1 python tests/record_results.py --only docker   # with the containers up
+```
+
+Results go to `data/reports/test_results.json`, which is the only source for the Project status dashboard.
 
 ## Documentation
 
