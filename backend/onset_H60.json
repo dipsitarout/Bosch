@@ -1,0 +1,33 @@
+{
+ "constant_baseline": {
+  "test_pr_auc": 0.06992022524636321
+ },
+ "onset_aggregate": {
+  "val_pr_auc": 0.13372219501012647,
+  "test_pr_auc": 0.0884870754751745,
+  "test_roc_auc": 0.5159412904055968,
+  "hp": {
+   "max_iter": 300,
+   "lr": 0.03
+  },
+  "threshold": 0.34787248011161453,
+  "val_detected": "10/88",
+  "val_false_per_day": 0.93,
+  "test_detected": "4/53",
+  "test_false_per_day": 0.87
+ },
+ "onset_aggregate+templates": {
+  "val_pr_auc": 0.12273024064580043,
+  "test_pr_auc": 0.0788678163117387,
+  "test_roc_auc": 0.5332545129318226,
+  "hp": {
+   "max_iter": 150,
+   "lr": 0.05
+  },
+  "threshold": 0.336965055831102,
+  "val_detected": "10/88",
+  "val_false_per_day": 1.0,
+  "test_detected": "0/53",
+  "test_false_per_day": 0.25
+ }
+}

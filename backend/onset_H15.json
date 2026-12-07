@@ -1,0 +1,37 @@
+{
+ "current_selected_model": {
+  "test_pr_auc": 0.026593414337081303,
+  "test_roc_auc": 0.5599837316962789
+ },
+ "constant_baseline": {
+  "test_pr_auc": 0.018651026392961876
+ },
+ "onset_aggregate": {
+  "val_pr_auc": 0.044217796485515486,
+  "test_pr_auc": 0.026264330925292224,
+  "test_roc_auc": 0.5471716907458611,
+  "hp": {
+   "max_iter": 300,
+   "lr": 0.03
+  },
+  "threshold": 0.1546922519769411,
+  "val_detected": "6/88",
+  "val_false_per_day": 0.93,
+  "test_detected": "1/53",
+  "test_false_per_day": 0.4
+ },
+ "onset_aggregate+templates": {
+  "val_pr_auc": 0.0377021247309065,
+  "test_pr_auc": 0.031869964394216514,
+  "test_roc_auc": 0.5834265528186114,
+  "hp": {
+   "max_iter": 150,
+   "lr": 0.05
+  },
+  "threshold": 0.11999303556985443,
+  "val_detected": "4/88",
+  "val_false_per_day": 0.99,
+  "test_detected": "1/53",
+  "test_false_per_day": 0.16
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "validation": {
+  "fresh_onsets": 87,
+  "top5_hit": 0.115,
+  "top10_hit": 0.23,
+  "random5": 0.039,
+  "random10": 0.078,
+  "same_as_previous_alert_midplane": 0.069
+ },
+ "test": {
+  "fresh_onsets": 52,
+  "top5_hit": 0.058,
+  "top10_hit": 0.154,
+  "random5": 0.039,
+  "random10": 0.078,
+  "same_as_previous_alert_midplane": 0.019
+ },
+ "midplanes_seen": 128
+}

@@ -1,0 +1,26 @@
+# LogPulse backend — pinned to the versions the test-suite was run with (Python 3.12)
+fastapi==0.115.2
+starlette==0.40.0
+uvicorn==0.30.6
+pydantic==2.9.2
+python-multipart==0.0.9
+SQLAlchemy==2.0.35
+duckdb==2.0.1
+pyarrow==23.0.1
+pandas==2.2.3
+numpy==2.2.3
+scipy==1.17.1
+scikit-learn==1.8.0
+statsmodels==0.15.0
+joblib==1.5.3
+networkx==3.6.1
+drain3==0.9.11
+langgraph==1.0.10
+langchain-core==1.2.17
+faiss-cpu==1.13.2
+sentence-transformers==5.2.3
+shap==0.54.1
+psutil==7.2.2
+httpx==0.27.2
+# optional: LLM rephrasing of advisor answers (only used when ANTHROPIC_API_KEY is set)
+anthropic

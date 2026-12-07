@@ -1,0 +1,44 @@
+# Single command:  docker compose up --build      → UI on http://localhost:8080 (API docs at /docs)
+# Put BGL.log in ./data/raw/ (or upload it from System Settings → Dataset Setup). Everything derived is written to ./data.
+services:
+  backend:
+    build: ./backend
+    env_file: [.env]
+    environment:
+      LOGPULSE_DATA_DIR: /data
+    volumes:
+      - ./data:/data                      # raw/, processed/ (Parquet), models/, reports/, logpulse.db (SQLite), logs/
+    expose: ["8000"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 90s
+      retries: 5
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports: ["8080:80"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Optional PostgreSQL instead of SQLite:  docker compose --profile postgres up --build
+  # and set LOGPULSE_DB_URL=postgresql+psycopg://logpulse:logpulse@postgres:5432/logpulse in .env (needs psycopg in the image).
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: logpulse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-logpulse}
+      POSTGRES_DB: logpulse
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U logpulse"]
+      interval: 10s
+      retries: 5
+
+volumes:
+  pgdata:
