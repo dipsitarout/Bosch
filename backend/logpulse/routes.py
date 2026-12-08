@@ -6,6 +6,8 @@ Every request body is a Pydantic model with bounded fields; invalid input → 42
 """
 from __future__ import annotations
 
+import base64
+import hmac
 import json
 import logging
 import os
@@ -18,7 +20,7 @@ from logging.handlers import RotatingFileHandler
 from typing import Any, Literal
 
 from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
-from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import and_, func, select
 
@@ -44,6 +46,18 @@ if not ERRLOG.handlers:
     ERRLOG.setLevel(logging.INFO)
 
 
+def _password_ok(header: str | None) -> bool:
+    """HTTP Basic auth check against LOGPULSE_PASSWORD (any user name). Constant-time comparison."""
+    pw = os.environ.get("LOGPULSE_PASSWORD", "")
+    if not header or not header.lower().startswith("basic "):
+        return False
+    try:
+        _, _, given = base64.b64decode(header[6:].strip(), validate=True).decode("utf-8").partition(":")
+    except (ValueError, UnicodeDecodeError):
+        return False
+    return hmac.compare_digest(given.encode(), pw.encode())
+
+
 def install(app):
     """Attach middleware + handlers. Must be called before the SPA catch-all route is registered."""
 
@@ -51,6 +65,9 @@ def install(app):
     async def guard(request: Request, call_next):
         t0 = time.perf_counter()
         path = request.url.path
+        # Optional site password (deployments): set LOGPULSE_PASSWORD. The health check stays open for the platform's probe.
+        if os.environ.get("LOGPULSE_PASSWORD") and path != "/api/health" and not _password_ok(request.headers.get("authorization")):
+            return Response("Password required", status_code=401, headers={"WWW-Authenticate": 'Basic realm="LOGPULSE", charset="UTF-8"'})
         cl = request.headers.get("content-length")
         if request.method in ("POST", "PUT", "PATCH") and cl and cl.isdigit():
             limit = MAX_BGL_UPLOAD if path == "/api/dataset/upload" else AD.CUSTOM_MAX_BYTES + 65536 if path == "/api/custom/analyze" else MAX_JSON_BODY

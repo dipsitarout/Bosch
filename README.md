@@ -91,6 +91,24 @@ test suite switches the LLM off (`tests/conftest.py`), so tests stay offline and
 **Windows proxy note:** Python and Docker follow the Windows system proxy. If it points to a proxy app that is no longer running,
 every LLM call fails with "no network connection". Either fix the proxy setting or start the server with `NO_PROXY=*`.
 
+## Deploy (Render)
+
+One web service serves the API and the UI (root `Dockerfile`, `render.yaml`). Processing the full BGL.log needs ~8.5 GiB RAM,
+so the server does not reprocess: on first start it downloads the processed data (`processed/`, `models/`, `reports/`, 199 MiB,
+release `data-v1`), checks its SHA-256 and unpacks it onto the persistent disk. Serving uses about 1 GiB, so the 2 GB
+**Standard** plan is enough.
+
+1. Render → **New → Blueprint** → pick this repository (it reads `render.yaml`).
+2. Set the environment variables it asks for:
+   - `LOGPULSE_PASSWORD`: site password (browser prompt; any user name). Leave empty only if the site may be public.
+   - `GEMINI_API_KEY`: optional; leave empty for deterministic mode.
+   - `LOGPULSE_DATA_BUNDLE_URL`: `https://github.com/dipsitarout/Bosch/releases/download/data-v1/logpulse-data.tar.gz`
+   - `LOGPULSE_DATA_BUNDLE_SHA256`: `1626209605d378aed427a2ff4bcc93bc113f8299354d2cc5b55ea2d77b12d0e6`
+3. Deploy. `/api/health` stays open for Render's health check; everything else needs the password.
+
+New bundle after reprocessing locally: `cd backend && python -m logpulse.bootstrap --make ../logpulse-data.tar.gz`
+(prints the SHA-256; raw test logs are left out). Re-uploading BGL.log on the hosted instance is not supported on 2 GB.
+
 ## Recording test results
 
 ```bash

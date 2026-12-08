@@ -1,0 +1,25 @@
+# Render Blueprint: New → Blueprint → pick this repo. One web service (API + UI) with a persistent disk.
+# Serving needs ~1.5 GiB RAM, so use "standard" (2 GB) or larger. Full BGL.log reprocessing (~8.5 GiB) is not done on the server:
+# the processed data arrives as a verified bundle (see backend/logpulse/bootstrap.py).
+services:
+  - type: web
+    name: logpulse
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: standard
+    healthCheckPath: /api/health
+    autoDeploy: false
+    disk:
+      name: logpulse-data
+      mountPath: /data
+      sizeGB: 2
+    envVars:
+      - key: LOGPULSE_PASSWORD          # site password (HTTP Basic auth; any user name)
+        sync: false
+      - key: GEMINI_API_KEY             # optional; leave empty for deterministic mode
+        sync: false
+      - key: LOGPULSE_DATA_BUNDLE_URL
+        sync: false
+      - key: LOGPULSE_DATA_BUNDLE_SHA256
+        sync: false
