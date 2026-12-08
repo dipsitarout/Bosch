@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, fmt } from "../api";
+import { LlmNarrative } from "../components/Llm";
 import { axisProps, C, Card, EvidenceTable, Explain, Kpi, Legend, Loading, OriginBanner, tFull, tShort, gridProps } from "../components/ui";
 
 const KIND: Record<string, { l: string; c: string }> = {
@@ -142,6 +143,9 @@ function Result({ r, inc, lb, node, setNode }: any) {
       <Card title="7–10 · Ranked root cause hypotheses" sub={r.label}>
         {r.hypotheses.map((h: any) => <Hyp key={h.id} h={h} onSel={() => setNode(`H:${h.id}`)} />)}
       </Card>
+
+      <LlmNarrative path={`/api/llm/rca/${inc}`} title="Plain-language explanation" action="Explain"
+        intro="The LLM rewrites the top hypotheses above (with their supporting and contradicting evidence) for an on-call engineer. It sees only this analysis, never raw logs." />
 
       <Card title="Uncertainty — overall">
         <ul>{r.uncertainty.map((u: string, i: number) => <li key={i}>{u}</li>)}</ul>

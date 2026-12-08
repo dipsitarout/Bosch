@@ -207,8 +207,52 @@ def e2e_md(incident_id: str):
     p = E2E_DIR / f"{incident_id}.json"
     if not p.exists():
         raise HTTPException(404, "run the end-to-end analysis first")
-    return PlainTextResponse(json.loads(p.read_text(encoding="utf-8"))["report_markdown"], media_type="text/markdown",
+    from . import narrative as NAR
+    md = NAR.with_summary(json.loads(p.read_text(encoding="utf-8"))["report_markdown"], NAR.cached("report", incident_id))
+    return PlainTextResponse(md, media_type="text/markdown",
                              headers={"Content-Disposition": f"attachment; filename=logpulse_{incident_id}_report.md"})
+
+
+# ================================================================================================ LLM narratives (on request)
+@router.get("/api/llm/status")
+def llm_status():
+    from .advisor import llm as LLM
+    return LLM.available()
+
+
+@router.get("/api/llm/rca/{incident_id}")
+def llm_rca_get(incident_id: str):
+    _inc(incident_id)
+    from . import narrative as NAR
+    return {"cached": NAR.cached("rca", incident_id)}
+
+
+@router.post("/api/llm/rca/{incident_id}")
+def llm_rca_run(incident_id: str):
+    _need(); _inc(incident_id)
+    from . import narrative as NAR
+    r = NAR.explain_rca(STORE, incident_id)
+    DB.audit("llm_rca", "POST", f"/api/llm/rca/{incident_id}", detail={"accepted": r.get("accepted"), "reason": r.get("reason"), "model": r.get("model")})
+    return {"cached": r}
+
+
+@router.get("/api/llm/report/{incident_id}")
+def llm_report_get(incident_id: str):
+    _inc(incident_id)
+    from . import narrative as NAR
+    return {"cached": NAR.cached("report", incident_id)}
+
+
+@router.post("/api/llm/report/{incident_id}")
+def llm_report_run(incident_id: str):
+    _inc(incident_id)
+    p = E2E_DIR / f"{incident_id}.json"
+    if not p.exists():
+        raise HTTPException(409, "run the end-to-end analysis first")
+    from . import narrative as NAR
+    r = NAR.executive_summary(incident_id, json.loads(p.read_text(encoding="utf-8")))
+    DB.audit("llm_report", "POST", f"/api/llm/report/{incident_id}", detail={"accepted": r.get("accepted"), "reason": r.get("reason"), "model": r.get("model")})
+    return {"cached": r}
 
 
 # ================================================================================================ Part 16 differentiators

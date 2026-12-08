@@ -10,6 +10,26 @@ from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _load_env_file(path: Path) -> None:
+    """Read KEY=VALUE lines from .env (git-ignored) without overriding variables that are already set (an empty value set
+    on purpose, e.g. by the offline check, also wins). Docker passes the same file via env_file. Values are never logged."""
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k, v = k.strip(), v.strip()
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+            v = v[1:-1]
+        if k and k not in os.environ:
+            os.environ[k] = v
+
+
+_load_env_file(REPO_ROOT / ".env")
 HOME = Path(os.environ.get("LOGPULSE_HOME", REPO_ROOT))
 
 DATA_DIR = Path(os.environ.get("LOGPULSE_DATA_DIR", HOME / "data"))

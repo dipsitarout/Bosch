@@ -32,6 +32,7 @@ BGL.log ──► Ingest (parallel parse, SHA-256, manifest) ──► records.p
 | `engine/rca.py`, `engine/recommend.py` | Ranked root-cause hypotheses with supporting and contradicting records; recommendation catalogue, approval state machine, simulated execution |
 | `agents/` | LangGraph supervisor with five specialist agents (log intelligence, anomaly detection, correlation/RCA, predictive failure, advisor), retries, fault injection, SSE event stream, JSON logs |
 | `advisor/` | FAISS retrieval over records, templates, incidents and results (MiniLM embeddings, TF-IDF fallback), deterministic answers, optional LLM rephrasing with a grounding check |
+| `narrative.py` | On-request LLM narratives (Google Gemini): a plain-language RCA explanation and an executive summary for the incident report. Both use the shared grounded `llm.generate()`, are cached per incident, and are audited. The deterministic text stays the answer if the LLM is off or its output fails the check |
 | `evaluation.py`, `day1.py` | Part 13 evaluation protocol and Part 14 Day-1 report |
 | `advanced.py` | Part 15 end-to-end chain; Part 16 drill-down, similarity, replay, what-if, custom-log analysis, alert fatigue, SHAP |
 | `db.py` | SQLAlchemy models (19 tables), transactional session, sync from artefacts |
@@ -59,7 +60,7 @@ BGL.log ──► Ingest (parallel parse, SHA-256, manifest) ──► records.p
 
 | Control | Implementation |
 |---|---|
-| Secrets | Read only from the environment (`ANTHROPIC_API_KEY`); `.env` is git-ignored and `.env.example` has no values |
+| Secrets | Read only from the environment (`GEMINI_API_KEY`, also loaded from `.env`); `.env` is git-ignored and `.env.example` has no values |
 | SQL | DuckDB and SQLAlchemy queries take parameters (`?` / bound params); filter values never go into SQL strings |
 | Uploads | BGL: `.log` only, filename regex `[A-Za-z0-9._-]`, streamed to a `.part` file, size limit (`LOGPULSE_MAX_UPLOAD_MB`), NUL-byte check, partial file deleted on rejection. Custom input: 20 MiB, text only, stored separately under `data/custom` |
 | Request size | 1 MiB limit on JSON bodies, enforced in middleware (413) |

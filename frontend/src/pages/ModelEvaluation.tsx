@@ -4,6 +4,7 @@ import { api, fmt } from "../api";
 import { axisProps, C, Card, Explain, gridProps, Kpi, Loading, OriginBanner, PageHead, Tabs } from "../components/ui";
 import Evaluation13, { Operational } from "./Evaluation13";
 import { Shap } from "./Advanced";
+import EarlyWarningStudy from "../components/EarlyWarningStudy";
 
 function OpsTab() {
   const [d, setD] = useState<any>(null);
@@ -165,6 +166,7 @@ export default function ModelEvaluation() {
           { id: "evaluation", label: "Prediction evaluation (70/15/15)", el: <Evaluation13 /> },
           { id: "operational", label: "Operational metrics", el: <OpsTab /> },
           { id: "shap", label: "SHAP explanations", el: <Shap /> },
+          { id: "early", label: "Early-warning study", el: <EarlyWarningStudy /> },
           { id: "prediction", label: "Engine: multi-horizon prediction", el: <Prediction rows={d.prediction} /> },
           { id: "risk", label: "Engine: risk", el: <RiskEval r={d.risk} /> },
           { id: "anomaly", label: "Engine: anomaly detection", el: <Anomaly d={d} /> },

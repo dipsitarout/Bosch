@@ -107,6 +107,12 @@ Streaming variant: `GET /api/advisor/stream?question=…` (SSE events `status`, 
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/api/health` | liveness (used by Docker health checks) |
+| GET | `/api/llm/status` | whether the optional LLM is available, and why not |
+| GET / POST | `/api/llm/rca/{incident_id}` | GET: cached plain-language RCA explanation. POST: generate it (one Gemini call; grounding-checked; must call candidates hypotheses) |
+| GET / POST | `/api/llm/report/{incident_id}` | GET: cached executive summary. POST: generate it from the end-to-end report (409 if not run); once accepted it is inserted at the top of `/api/e2e/report.md` |
+| GET | `/api/early-warning/study` · POST `/api/early-warning/study/run` · GET `/api/early-warning/study/job` | early-warning study results, re-run, job status |
+| GET | `/api/early-warning/watchlist?k=10&days=30` | midplanes ranked by alerts in the previous `days` (causal), with the measured hit rate |
+| GET | `/api/project-status` | recorded test results, gates derived from them, evaluation headline, study, Docker probe |
 | GET | `/api/system/status` | store, DB table counts, LLM availability, model files, jobs, memory, disk, limits |
 
 ## Additional routes (Parts 15–16 and DB)

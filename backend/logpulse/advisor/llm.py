@@ -1,11 +1,13 @@
-"""Optional LLM enhancement for the advisor. NOT required: the advisor is complete without it.
+"""Optional LLM enhancement (Google Gemini). NOT required: LogPulse is complete without it.
 
-Enabled only when the `anthropic` package is installed AND ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN) is set, and
-LOGPULSE_LLM is not 'off'. The LLM receives only the deterministic answer and its grounded facts/citations (never bulk
-logs) and is instructed to rephrase without adding facts. Its output is then checked: every number and every identifier
-(event / incident / midplane / anomaly / prediction / recommendation IDs, alert categories) must already appear in the
-grounded material. If anything new appears, the rephrasing is rejected and the deterministic answer is shown.
-The full text is verified BEFORE it is shown, so it is streamed to the UI only after the check passes.
+Enabled when GEMINI_API_KEY (or GOOGLE_API_KEY) is set, the `google-genai` package is installed, and LOGPULSE_LLM is not
+'off'. Models are tried in order from LOGPULSE_GEMINI_MODELS (default gemini-3.5-flash, then gemini-3.5-flash-lite), so an
+overloaded, rate-limited or retired model falls through to the next.
+
+The LLM receives only LogPulse's own deterministic analysis (never bulk logs) and is instructed to rephrase it without adding
+facts. Its output is then checked: every number and every identifier (event / incident / midplane / anomaly / prediction /
+recommendation IDs, alert categories) must already appear in the grounded material. If anything new appears, the output is
+rejected and the deterministic text is shown. The full text is verified BEFORE it is shown.
 """
 from __future__ import annotations
 
@@ -13,7 +15,7 @@ import json
 import os
 import re
 
-MODEL = "claude-opus-5-5"
+LABEL = "Gemini"
 SYSTEM = ("You rewrite answers from LogPulse, an incident-analysis tool for the BlueGene/L (BGL) log dataset, so they are clearer for an engineer. "
           "Use ONLY the facts in the provided answer and facts JSON. Do not add any number, identifier, alert category, cause, dependency, "
           "probability, model metric, recommendation or historical outcome that is not already there. Keep every number exactly as given. "
@@ -26,16 +28,24 @@ _ID = re.compile(r"\b(?:E\d{1,3}|INC-\d{4}|R\d{2}-M\d|ANM-\d+|ANOM-[\w-]+|PRED-[
 _NUM = re.compile(r"(?<![\w.])-?\d[\d,]*(?:\.\d+)?")
 
 
+def gemini_models() -> list[str]:
+    return [m.strip() for m in os.environ.get("LOGPULSE_GEMINI_MODELS", "gemini-3.5-flash,gemini-3.5-flash-lite").split(",") if m.strip()]
+
+
+def _key() -> str | None:
+    return os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or None
+
+
 def available() -> dict:
     if os.environ.get("LOGPULSE_LLM", "").lower() == "off":
         return {"available": False, "reason": "disabled by LOGPULSE_LLM=off"}
+    if not _key():
+        return {"available": False, "reason": "no GEMINI_API_KEY configured — offline deterministic mode"}
     try:
-        import anthropic  # noqa: F401
+        from google import genai  # noqa: F401
     except ImportError:
-        return {"available": False, "reason": "the 'anthropic' package is not installed — offline deterministic mode"}
-    if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
-        return {"available": False, "reason": "no API key configured — offline deterministic mode"}
-    return {"available": True, "model": MODEL}
+        return {"available": False, "reason": "the 'google-genai' package is not installed — offline deterministic mode"}
+    return {"available": True, "provider": "gemini", "label": LABEL, "model": gemini_models()[0]}
 
 
 def _nums(s: str) -> set[str]:
@@ -61,33 +71,59 @@ def grounding_check(candidate: str, grounded: str) -> list[str]:
     return bad
 
 
-def enhance(question: str, ans: dict) -> dict:
+def generate(system: str, user: str, grounded: str, must_contain: tuple[str, ...] = ()) -> dict:
+    """One grounded Gemini call. The output is accepted only if it introduces no number, identifier or alert category that
+    is not in `grounded`, and contains every phrase in `must_contain` (case-insensitive). Otherwise the caller keeps its
+    deterministic text. Never raises for API problems: the reason is returned instead."""
     st = available()
     if not st["available"]:
         return {"accepted": False, **st}
-    import anthropic
-    grounded = ans["deterministic_text"] + "\n" + json.dumps({"facts": ans["facts"], "citations": ans["citations"]}, default=str)
-    try:
-        client = anthropic.Anthropic(timeout=60.0)
-        resp = client.beta.messages.create(
-            model=MODEL, max_tokens=2000, system=SYSTEM,
-            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-            output_config={"effort": "low"},
-            messages=[{"role": "user", "content": f"Engineer question: {question}\n\nGrounded answer:\n<log_data>\n{ans['deterministic_text']}\n</log_data>\n\n"
-                                                  f"Facts JSON:\n<log_data>\n{json.dumps(ans['facts'], default=str)}\n</log_data>\n\nRewrite the grounded answer."}],
-        )
-    except anthropic.AuthenticationError:
-        return {"accepted": False, "available": False, "reason": "API key rejected — deterministic answer shown"}
-    except anthropic.RateLimitError:
-        return {"accepted": False, "available": True, "reason": "rate limited — deterministic answer shown"}
-    except anthropic.APIStatusError as e:
-        return {"accepted": False, "available": True, "reason": f"API error {e.status_code} — deterministic answer shown"}
-    except anthropic.APIConnectionError:
-        return {"accepted": False, "available": True, "reason": "no network connection — deterministic answer shown"}
-    if resp.stop_reason == "refusal":
-        return {"accepted": False, "available": True, "reason": "model declined — deterministic answer shown"}
-    text = "".join(b.text for b in resp.content if b.type == "text").strip()
+    r = _gemini(system, user)
+    if "error" in r:
+        return {"accepted": False, "provider": "gemini", **r["error"]}
+    text, model = r["text"].strip(), r["model"]
     bad = grounding_check(text, grounded)
+    bad += [f"missing required wording '{w}'" for w in must_contain if w.lower() not in text.lower()]
     if bad or not text:
-        return {"accepted": False, "available": True, "model": resp.model, "reason": f"rejected by grounding check: introduced {', '.join(bad[:5]) or 'empty text'}"}
-    return {"accepted": True, "available": True, "model": resp.model, "text": text, "reason": "grounding check passed"}
+        return {"accepted": False, "available": True, "provider": "gemini", "model": model,
+                "reason": f"rejected by grounding check: {', '.join(bad[:5]) or 'empty text'}"}
+    return {"accepted": True, "available": True, "provider": "gemini", "model": model, "text": text, "reason": "grounding check passed"}
+
+
+def _err(reason: str, available: bool = True) -> dict:
+    return {"error": {"available": available, "reason": f"{reason} — deterministic text shown"}}
+
+
+def _gemini(system: str, user: str) -> dict:
+    """Try each configured Gemini model in order; an overloaded (503), rate-limited (429), retired (404) or failing (5xx)
+    model falls through to the next. Only a clean STOP finish is accepted (MAX_TOKENS / SAFETY / etc. are not)."""
+    from google import genai
+    from google.genai import errors, types
+    client = genai.Client(api_key=_key(), http_options=types.HttpOptions(timeout=60_000))
+    cfg = types.GenerateContentConfig(system_instruction=system, max_output_tokens=4096, temperature=0.2)
+    tried = []
+    for m in gemini_models():
+        try:
+            resp = client.models.generate_content(model=m, contents=user, config=cfg)
+        except errors.APIError as e:
+            if e.code in (401, 403) or (e.code == 400 and "key" in str(e.message).lower()):
+                return _err("API key rejected", False)
+            if e.code in (404, 429) or e.code >= 500:
+                tried.append(f"{m} {e.code}")
+                continue
+            return _err(f"API error {e.code}")
+        except Exception as e:  # noqa: BLE001  network / proxy / timeout
+            return _err(f"no network connection ({type(e).__name__})")
+        cand = resp.candidates[0] if resp.candidates else None
+        fr = getattr(getattr(cand, "finish_reason", None), "name", str(getattr(cand, "finish_reason", "")))
+        if cand is None or fr != "STOP":
+            return _err("output truncated" if fr == "MAX_TOKENS" else f"model declined (finish reason {fr or 'none'})")
+        return {"text": resp.text or "", "model": getattr(resp, "model_version", None) or m}
+    return _err(f"all Gemini models unavailable ({', '.join(tried)})")
+
+
+def enhance(question: str, ans: dict) -> dict:
+    grounded = ans["deterministic_text"] + "\n" + json.dumps({"facts": ans["facts"], "citations": ans["citations"]}, default=str)
+    user = (f"Engineer question: {question}\n\nGrounded answer:\n<log_data>\n{ans['deterministic_text']}\n</log_data>\n\n"
+            f"Facts JSON:\n<log_data>\n{json.dumps(ans['facts'], default=str)}\n</log_data>\n\nRewrite the grounded answer.")
+    return generate(SYSTEM, user, grounded)

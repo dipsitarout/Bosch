@@ -50,7 +50,7 @@ export default function App() {
           ))}
         </ol>
         <div className="nav-foot">
-          <NavLink to="/status" className="nav-status">▣ Project status · control room</NavLink>
+          <NavLink to="/status" className="nav-status">Project status</NavLink>
           <div><span className="dot ok" /> Benchmark source: <b>BGL</b></div>
           parser v{product?.versions.parser} · pipeline v{product?.versions.pipeline}
         </div>

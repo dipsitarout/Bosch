@@ -152,7 +152,7 @@ const SECTIONS: Section[] = [
   },
   {
     id: "p10", title: "PART 10 · AI Incident Advisor (offline deterministic; optional LLM)", status: "done",
-    intro: "Answers the 14 required questions from real LogPulse outputs only. Works fully offline; an LLM is used only if the anthropic package and an API key are configured, and only to rephrase.",
+    intro: "Answers the 14 required questions from real LogPulse outputs only. Works fully offline; an LLM (Gemini) is used only if GEMINI_API_KEY is configured, and only to rephrase.",
     steps: [
       { t: "Intent routing + grounded handlers", d: "Each of the 14 questions routes to a handler that calls the prediction, anomaly, RCA, recommendation and use-case engines for the selected incident and returns text + facts + citations + original log lines. Root causes are always labelled HYPOTHESIS. Unknown or off-topic questions are refused, never invented.", files: ["backend/logpulse/advisor/engine.py"] },
       { t: "Retrieval (RAG) layer", d: "FAISS exact index (IndexFlatIP) over 4,171 knowledge documents: 403 templates, 532 incidents, 631 anomalies, 41 categories, 2,500 replicated correlations, 60 patterns, 4 evaluation reports. Embeddings: all-MiniLM-L6-v2, local and offline (TF-IDF fallback). Raw BGL records are NOT indexed; they are fetched with structured DuckDB filters, max 40 lines per answer. Metadata filters on type, incident, event ID, category and time.", files: ["backend/logpulse/advisor/retrieval.py"] },

@@ -31,7 +31,7 @@ After that, **System Settings → Database, API & security → Sync from artefac
 ## Quick start (Docker)
 
 ```bash
-cp .env.example .env          # optional: ANTHROPIC_API_KEY for LLM rephrasing of advisor answers
+cp .env.example .env          # optional: GEMINI_API_KEY enables the LLM features (see below)
 docker compose up --build     # UI on http://localhost:8080, API docs on http://localhost:8080/docs
 ```
 
@@ -52,7 +52,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#deployment).
 | Scenario Lab | The five use cases, plus incident replay, what-if, similar incidents, alert fatigue and custom-log stress test |
 | Model Evaluation | Chronological 70/15/15 evaluation, operational metrics and SHAP |
 | System Settings → *Database, API & security* | Table counts, audit log, REST route map |
-| **Project status** (sidebar footer, `/status`) | Control-room dashboard: gates, recorded test runs, Docker check, model results, early-warning study |
+| **Project status** (sidebar footer, `/status`) | Minimal operator view: overall verdict, clickable check cards (tests, full run, offline, UI, Docker), watch-now midplanes. The early-warning study is under Model Evaluation |
 
 ## Honest headline results (held-out test period, 3 Dec 2005 – 4 Jan 2006)
 
@@ -68,6 +68,28 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#deployment).
 
 BGL records **alerts, not outages**. Root causes are **hypotheses**, not proven causes. Full details are in
 [docs/EVALUATION_REPORT.md](docs/EVALUATION_REPORT.md).
+
+## LLM features (optional, Google Gemini)
+
+Without a key, LogPulse is fully functional and deterministic. Put `GEMINI_API_KEY=…` in `.env` (from Google AI Studio, which has a
+free tier). LogPulse tries `gemini-3.5-flash`, then `gemini-3.5-flash-lite`, so an overloaded or retired model falls through to
+the next. Override the list with `LOGPULSE_GEMINI_MODELS`.
+
+Three features use the LLM:
+
+- **AI Advisor:** rephrases each grounded answer more clearly.
+- **Root Cause Analysis → "Explain with Gemini":** explains the ranked hypotheses for an on-call engineer.
+- **Overview → End-to-end demo → "Write summary with Gemini":** writes an executive summary that is added to the downloaded report.
+
+The RCA explanation and the report summary are generated only when you click the button, then cached, so free-tier quota is not wasted.
+
+Every LLM output passes a grounding check: a number, ID or alert category that is not in the analysis gets it rejected, and the
+deterministic text is shown instead. The RCA explanation must also call the candidates hypotheses. The model only ever sees
+LogPulse's own analysis, never raw logs. Log-derived text is marked as untrusted, and nothing the model writes is executed. The
+test suite switches the LLM off (`tests/conftest.py`), so tests stay offline and free.
+
+**Windows proxy note:** Python and Docker follow the Windows system proxy. If it points to a proxy app that is no longer running,
+every LLM call fails with "no network connection". Either fix the proxy setting or start the server with `NO_PROXY=*`.
 
 ## Recording test results
 

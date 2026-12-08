@@ -22,11 +22,11 @@ only that file.
 
 | Run | Result | Time |
 |---|---|---|
-| Full pytest suite, 8 files | **129 passed**, 0 failed, 0 errors, 0 skipped | 445 s |
+| Full pytest suite, 9 files | **134 passed**, 0 failed, 0 errors, 0 skipped | 542 s |
 | 13-step end-to-end on the **complete** BGL.log (4,747,963 lines), isolated directory, real API | **13/13 steps passed**; peak memory 8.51 GiB | 633 s |
-| `tests/offline_check.py`: no key, network blocked | **12/12 passed**, 0 outbound connection attempts | 70 s |
-| `tests/ui_check.py`: headless Chrome against the local server (15 routes incl. `/status`, all tabs, 10 interactions) | **55/55 passed** | 151 s |
-| Docker deployment: both containers healthy, nginx security headers, the same UI check through nginx | **58/58 passed** | 162 s |
+| `tests/offline_check.py`: no key, network blocked | **12/12 passed**, 0 outbound connection attempts | 93 s |
+| `tests/ui_check.py`: headless Chrome against the local server (15 routes incl. `/status`, all tabs, 11 interactions incl. status-card drawers and Re-run study) | **59/59 passed** | 194 s |
+| Docker deployment: both containers healthy, nginx security headers, the same UI check through nginx | **58/58 passed** (recorded before the Gemini change; rebuild pending) | 162 s |
 | Report cross-check: 110 numbers in EVALUATION_REPORT.md vs `evaluation.json` (2026-12-07) | 110/110 after fixing one rounding error | — |
 
 The end-to-end run was recorded at 00:28. The later code changes were to the status endpoint, two frontend buttons and the
@@ -41,6 +41,7 @@ nginx headers; none of them is on the pipeline path that run exercises.
 | `test_dashboard.py` | 6 | KPIs match the manifest, log filters, record inspection, evaluation contents, BGL as the only dataset |
 | `test_evaluation.py` | 6 | Chronological split with embargo, causal baselines, metric definitions, no future data in features, report consistency |
 | `test_part15_21.py` | 31 | See below (29, plus 2 store-reload regression tests added in Gate 8) |
+| `test_llm_narrative.py` | 5 | Gemini path with a fake client: grounded text accepted; new number / event ID / midplane rejected; RCA must say "hypothesis"; an overloaded model falls through to the next; MAX_TOKENS and SAFETY finishes rejected; no key → nothing generated; report summary inserted only when accepted; RCA endpoint cached, 404 for unknown incidents |
 | `test_early_warning.py` | 4 | Fresh-onset definition is causal and exact; the study's thresholds are fixed on validation under the false-warning budget and test counts are consistent; the watch list uses only past alerts and is sorted; project-status gates are derived from recorded results (nothing recorded → nothing claimed, a failing file fails its gates) |
 
 ## Parts 15–21 tests (`test_part15_21.py`)

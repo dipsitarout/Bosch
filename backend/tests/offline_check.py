@@ -13,8 +13,9 @@ import socket
 import sys
 import time
 
-for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
-    os.environ.pop(k, None)
+# empty (not removed), so the app's .env loader cannot fill them back in
+for k in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+    os.environ[k] = ""
 os.environ.update({"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HTTP_PROXY": "http://127.0.0.1:9",
                    "HTTPS_PROXY": "http://127.0.0.1:9", "NO_PROXY": "testserver"})
 

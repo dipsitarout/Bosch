@@ -8,7 +8,7 @@ Pipeline per question:
      correlation IDs) and the original log lines are attached for expansion;
   4. questions that match no intent go to retrieval (FAISS over knowledge documents, with filters); if nothing relevant is
      found the advisor says the information is unavailable;
-  5. optional LLM enhancement (only if the `anthropic` package and credentials are present): the LLM may only rephrase the
+  5. optional LLM enhancement (Gemini; only if `google-genai` and GEMINI_API_KEY are present): the LLM may only rephrase the
      deterministic answer; every number in its text must appear in the grounded facts or the rephrasing is rejected.
 
 The advisor never invents log records, categories, probabilities, confidence, model performance, causes, dependencies,

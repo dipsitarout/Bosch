@@ -384,7 +384,7 @@ def settings(store) -> dict:
             "versions": {"parser": m.get("parser_version"), "pipeline": m.get("pipeline_version"), "engine": ENGINE_VERSION, "template_engine": m.get("template_engine")},
             "processing_config": m.get("processing_config") or CONFIG, "model_status": _model_status(),
             "advisor": {"llm": llm.available(), "offline_mode": not llm.available()["available"],
-                        "how_to_enable": "pip install anthropic and set ANTHROPIC_API_KEY (or run `ant auth login`); optional — the advisor is complete without it"},
+                        "how_to_enable": "set GEMINI_API_KEY in .env (google-genai is in requirements.txt); optional — the advisor is complete without it"},
             "safety": {"remediation": "SIMULATED adapter only — no real infrastructure operations", "approval_required": True},
             "storage": {"data_dir": str(DATA_DIR), "processed": str(PROCESSED_DIR), "models": str(MODEL_DIR), "reports": str(REPORT_DIR)},
             "disclaimer": "Independent hackathon prototype. Not affiliated with or endorsed by Bosch."}

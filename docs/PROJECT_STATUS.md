@@ -129,7 +129,7 @@ in the final validation pass.
 | Result | No meaningful gain. 15 min: test PR-AUC 0.027–0.033 against a 0.019 base rate, 1/53 fresh episodes caught. 60 min: best 4/53. **Not promoted**, because promoting it would be overfitting to noise. |
 | Improvement kept | A **midplane watch list** (where, not when): ranking by the previous 30 days' alerts, the top 10 contained the next fresh episode's midplane in 8/52 test cases (15.4 %) against 7.8 % by chance. Validation: 20/87 (23.0 %). Modest, small-sample evidence. It is served at `/api/early-warning/watchlist` and shown as a prioritisation aid. |
 | What would really help | Data BGL does not contain: hardware telemetry (temperatures, ECC counters), scheduler logs, maintenance windows |
-| Dashboard | **Project status · control room** (`/status`, linked from the sidebar footer, so the 14 numbered items are unchanged). It shows the verdict, 6 recorded readouts, 8 gates (each derived from recorded evidence), the test matrix, the complete-file pipeline timings, model results, the early-warning study with a working RE-RUN STUDY button, the live watch list, 15 capabilities and the limitations. Every number comes from `/api/project-status`, which reads recorded files only. |
+| Dashboard | **Project status · control room** (`/status`, linked from the sidebar footer, so the 14 numbered items are unchanged). Operator view, kept minimal: the verdict, five clickable check cards (tests, full BGL.log run, offline, UI, Docker) that open their item lists, and a "Watch now" list of the five midplanes with the most recent alert activity. Model metrics and the early-warning study (with its working RE-RUN STUDY button) moved to Model Evaluation → Early-warning study. Gates are still derived by the API. Every number comes from `/api/project-status`, which reads recorded files only. |
 | Docker | Images built: backend 2.95 GB (embedding model baked in, offline), frontend 74.9 MB. Both containers healthy, backend runs as uid 10001, nginx proxies `/api`. |
 | Bugs found and fixed | (1) nginx dropped `X-Frame-Options`, `nosniff` and `Referrer-Policy` on `/`, because `location /` had its own `add_header`; (2) the Drill down and Simulate buttons could be clicked before their default time loaded, which sent an empty time and got a 400 (seen only on the slower containerised backend); (3) the host port is now configurable with `LOGPULSE_PORT`, because an Oracle listener holds 8080 on this machine; (4) watch-list ties are now ordered deterministically. |
 
@@ -140,7 +140,7 @@ in the final validation pass.
 | pytest, 8 files | **129 passed**, 0 failed, 0 errors, 0 skipped | 445 s |
 | Complete BGL.log, 13-step end-to-end | **13/13**, peak memory 8.51 GiB | 633 s |
 | Offline (no key, network blocked) | **12/12** | 70 s |
-| UI check, local server | **55/55** | 151 s |
+| UI check, local server | **59/59** | 194 s |
 | Docker deployment (health, headers, UI through nginx) | **58/58** | 162 s |
 | Gates verified from recorded evidence | **8/8** | — |
 
@@ -156,6 +156,21 @@ in the final validation pass.
 
 ---
 
+## Update 2026-12-08 (2): Gemini LLM, correlation-graph fix, simpler status page ✅
+
+| | |
+|---|---|
+| LLM | **Google Gemini only** (Anthropic removed everywhere). `GEMINI_API_KEY` in `.env`. Models are tried in order (`gemini-3.5-flash` → `gemini-3.5-flash-lite`), so an overloaded (503), rate-limited (429) or retired (404) model falls through to the next. It is used in three places: advisor rephrasing; the RCA "Explain with Gemini" button; and the "Write summary with Gemini" button, whose summary goes at the top of the downloaded incident report. Every output passes the grounding check (no new number, ID or category), and the RCA text must call the candidates hypotheses. The two buttons are on demand, and their results are cached and audited. |
+| Verified live | With the real key: the RCA explanation, advisor answers and report summary were all accepted by the grounding check. One summary claim ("881 KERNMNTF alert records") was checked by hand against the report, which says "KERNMNTF (881)". |
+| `.env` | The local server now reads `.env` (it never did before; only Docker did). Values already set in the environment take precedence. The test suite switches the LLM off (`tests/conftest.py`), so tests stay offline and free. |
+| Correlation graph | Fixed: every node was drawn in one corner, because the raw layout coordinates overwrote the scaled ones. The UI check now asserts the nodes are spread over the canvas. |
+| Status page | Simplified: one verdict, five check marks, the gates, two sentences on prediction and three on early warning. All details are behind "Show details". A check recorded on older code is marked "earlier run". |
+| Machine note | The Windows system proxy points to `127.0.0.1:52955`, where nothing is listening. Python (pip, the LLM client) and Docker (image pulls) fail through it. For now the server is started with `NO_PROXY=*`. Fix the proxy setting, or start the proxy app, to rebuild the Docker images. |
+
+**Recorded (final code):** pytest **134 passed** (0 failed, 542 s) · offline **12/12** · UI see TESTING.md · complete-file end-to-end 13/13
+(recorded earlier the same day; the pipeline code has not changed since) · Docker 58/58 recorded *before* the Gemini change: the image must be
+rebuilt to include `google-genai`.
+
 ## Known limitations
 
 - **Prediction skill is weak.** BGL alert episodes mostly start without a precursor visible in the log. LogPulse is a nowcast
@@ -169,6 +184,7 @@ in the final validation pass.
 
 ## Outstanding tasks
 
+- Rebuild the Docker images (adds `google-genai`) once the system proxy is fixed, then `python tests/record_results.py --only docker`.
 - Optional: run against PostgreSQL.
 - Optional: ingest the complete file inside Docker after raising the WSL memory limit to 12 GiB or more.
 

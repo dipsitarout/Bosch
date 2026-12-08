@@ -231,14 +231,34 @@ def main() -> int:
         check("correlation graph: nodes spread over the canvas", bool(box) and box[1] > 450 and box[2] > 280,
               f"{box[0]} circles, spread {box[1]:.0f}×{box[2]:.0f} of 900×560" if box else "no circles")
 
-        # Project-status control room: the RE-RUN STUDY button recomputes the early-warning study
-        g0 = json.load(opener.open(a.base + "/api/early-warning/study", timeout=30)).get("generated_at")
+        # LLM narrative card: either usable (key configured) or visibly disabled with the reason -- never a silent dead button
+        p.goto(a.base + "/rca")
+        p.wait("!!document.querySelector('.card.llm')", 120)
+        llm_state = p.js("(() => { const c = document.querySelector('.card.llm'); if (!c) return null; const b = c.querySelector('button');"
+                         " return {disabled: b.disabled, off: c.innerText.includes('LLM is off'), text: b.innerText}; })()")
+        check("RCA: LLM explanation card usable or disabled with a reason",
+              bool(llm_state) and (llm_state["disabled"] == llm_state["off"]), str(llm_state))
+
+        # Status page: clicking a check card opens its item list; clicking again closes it
         p.goto(a.base + "/status")
-        clicked = p.js(f"({CLICK_TEXT})('RE-RUN STUDY')")
-        p.wait("[...document.querySelectorAll('button')].some(b => b.innerText.startsWith('RE-RUNNING'))", 10)
-        p.wait("![...document.querySelectorAll('button')].some(b => b.innerText.startsWith('RE-RUNNING'))", 600)
+        p.wait("document.querySelectorAll('button.st-check').length === 5", 60)
+        p.js("document.querySelector('button.st-check').click()")
+        p.pump(0.8)
+        n_items = p.js("document.querySelectorAll('.st-drawer .st-items li').length") or 0
+        p.js("document.querySelector('button.st-check').click()")
+        p.pump(0.5)
+        closed = p.js("!document.querySelector('.st-drawer')")
+        check("status: check card opens and closes its details", n_items > 0 and closed, f"{n_items} items")
+
+        # Model Evaluation -> Early-warning study tab: the RE-RUN STUDY button recomputes the study
+        g0 = json.load(opener.open(a.base + "/api/early-warning/study", timeout=30)).get("generated_at")
+        p.goto(a.base + "/evaluation?tab=early")
+        p.wait("[...document.querySelectorAll('button')].some(b => b.innerText === 'Re-run study')", 60)
+        clicked = p.js(f"({CLICK_TEXT})('Re-run study')")
+        p.wait("[...document.querySelectorAll('button')].some(b => b.innerText.startsWith('Re-running'))", 10)
+        p.wait("![...document.querySelectorAll('button')].some(b => b.innerText.startsWith('Re-running'))", 600)
         g1 = json.load(opener.open(a.base + "/api/early-warning/study", timeout=30)).get("generated_at")
-        check("status: RE-RUN STUDY recomputes the study", bool(clicked) and g1 != g0 and not p.js("document.querySelector('.cr-fail')"),
+        check("evaluation: Re-run study recomputes the study", bool(clicked) and g1 != g0 and not p.js("document.querySelector('.st-fail')"),
               f"{g0} → {g1}")
 
         check("no JS exceptions during interactions", not p.errors, "; ".join(p.errors)[:300])

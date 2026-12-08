@@ -3,6 +3,7 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, fmt } from "../api";
+import { LlmNarrative } from "../components/Llm";
 import { axisProps, C, Card, EvidenceTable, Explain, gridProps, Kpi, Legend, Loading, OriginBanner, RiskBadge, Slider, tFull, tShort } from "../components/ui";
 
 const pct = (v?: number | null, d = 1) => (v == null ? "—" : `${(v * 100).toFixed(d)}%`);
@@ -76,6 +77,8 @@ function E2ERun({ inc }: { inc: string }) {
         {r && <span className="hint">Generated {tFull(r.generated_at)} · total {fmt(r.total_ms / 1000, 1)} s</span>}
       </div>
       {err && <div className="card err">{err}</div>}
+      {r && !running && <LlmNarrative path={`/api/llm/report/${inc}`} title="Executive summary" action="Write summary"
+        intro="A 3–5 sentence summary for a manager, written from this incident report only. Once accepted, it is added to the top of the downloaded report." />}
       {!r && !running && <div className="notrun">Not run yet for <b>{inc}</b>. Press <b>Run</b> to execute all seven stages on the real records.</div>}
       {r && (
         <>
