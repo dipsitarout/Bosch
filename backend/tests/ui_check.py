@@ -222,6 +222,15 @@ def main() -> int:
         f1 = p.js("document.querySelector('main').innerText")
         check("replay: step forward changes frame", f0 != f1)
 
+        # Correlation graph: nodes must be spread over the canvas (a layout bug once drew all of them in one corner)
+        p.goto(a.base + "/correlation")
+        p.wait("document.querySelectorAll('.graph-wrap svg circle').length > 20", 90)
+        box = p.js("(() => { const c = [...document.querySelectorAll('.graph-wrap svg circle')].map(e => [+e.getAttribute('cx'), +e.getAttribute('cy')]);"
+                   " if (!c.length) return null; const xs = c.map(v => v[0]), ys = c.map(v => v[1]);"
+                   " return [c.length, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]; })()")
+        check("correlation graph: nodes spread over the canvas", bool(box) and box[1] > 450 and box[2] > 280,
+              f"{box[0]} circles, spread {box[1]:.0f}×{box[2]:.0f} of 900×560" if box else "no circles")
+
         # Project-status control room: the RE-RUN STUDY button recomputes the early-warning study
         g0 = json.load(opener.open(a.base + "/api/early-warning/study", timeout=30)).get("generated_at")
         p.goto(a.base + "/status")

@@ -111,8 +111,9 @@ function Overview({ g, sel, onSel }: { g: any; sel: string | null; onSel: (s: st
   const W = 900, Hh = 560, pad = 30;
   const xs = g.nodes.map((n: any) => n.x), ys = g.nodes.map((n: any) => n.y);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  // the scaled screen position must come AFTER ...n, otherwise the raw layout coordinates (in [-1, 1]) overwrite it
   const P = useMemo(() => Object.fromEntries(g.nodes.map((n: any) => [n.id, {
-    x: pad + ((n.x - x0) / (x1 - x0 || 1)) * (W - 2 * pad), y: pad + ((n.y - y0) / (y1 - y0 || 1)) * (Hh - 2 * pad), ...n }])), [g]);
+    ...n, x: pad + ((n.x - x0) / (x1 - x0 || 1)) * (W - 2 * pad), y: pad + ((n.y - y0) / (y1 - y0 || 1)) * (Hh - 2 * pad) }])), [g]);
   const adj = new Set<string>();
   if (sel) g.edges.forEach((e: any) => { if (e.source === sel) adj.add(e.target); if (e.target === sel) adj.add(e.source); });
   return (
